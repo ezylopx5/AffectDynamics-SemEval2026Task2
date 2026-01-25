@@ -32,27 +32,52 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def load_test_data(data_dir: str = "data"):
+def load_test_data(test_dir: str = "Test"):
     """
     Load test data files.
     
     Expected test files:
     - test_subtask1.csv: text_id, user_id, text, timestamp, collection_phase, is_words
-    - For 2A/2B: we need user_id list from test data
+    - subtask2a_forecasting_user_marker.csv: with is_forecasting_user column
+    - subtask2b_forecasting_user_marker.csv: with is_forecasting_user column
     """
     # Subtask 1 test data
-    test_s1_path = os.path.join(data_dir, "test_subtask1.csv")
+    test_s1_path = os.path.join(test_dir, "test_subtask1.csv")
     if os.path.exists(test_s1_path):
         df_test_s1 = pd.read_csv(test_s1_path)
         logger.info(f"✓ Loaded test_subtask1.csv: {len(df_test_s1)} texts")
     else:
         raise FileNotFoundError(f"Test file not found: {test_s1_path}")
     
-    # Get unique users for subtask 2A and 2B predictions
+    # Load subtask 2a forecasting data
+    test_s2a_path = os.path.join(test_dir, "subtask2a_forecasting_user_marker.csv")
+    if os.path.exists(test_s2a_path):
+        df_test_s2a = pd.read_csv(test_s2a_path)
+        # Get users that need forecasting predictions
+        forecasting_users_2a = df_test_s2a[df_test_s2a['is_forecasting_user'] == True]['user_id'].unique().tolist()
+        logger.info(f"✓ Loaded subtask2a data: {len(forecasting_users_2a)} forecasting users")
+    else:
+        df_test_s2a = None
+        forecasting_users_2a = df_test_s1['user_id'].unique().tolist()
+        logger.warning(f"subtask2a forecasting file not found, using all users")
+    
+    # Load subtask 2b forecasting data  
+    test_s2b_path = os.path.join(test_dir, "subtask2b_forecasting_user_marker.csv")
+    if os.path.exists(test_s2b_path):
+        df_test_s2b = pd.read_csv(test_s2b_path)
+        # Get users that need forecasting predictions
+        forecasting_users_2b = df_test_s2b[df_test_s2b['is_forecasting_user'] == True]['user_id'].unique().tolist()
+        logger.info(f"✓ Loaded subtask2b data: {len(forecasting_users_2b)} forecasting users")
+    else:
+        df_test_s2b = None
+        forecasting_users_2b = df_test_s1['user_id'].unique().tolist()
+        logger.warning(f"subtask2b forecasting file not found, using all users")
+    
+    # Get unique users for stats manager
     test_users = df_test_s1['user_id'].unique().tolist()
     logger.info(f"✓ Found {len(test_users)} unique users in test data")
     
-    return df_test_s1, test_users
+    return df_test_s1, df_test_s2a, df_test_s2b, test_users, forecasting_users_2a, forecasting_users_2b
 
 
 class TestDataset(torch.utils.data.Dataset):
@@ -177,7 +202,7 @@ def predict_on_validation(model, val_loader, device):
     )
 
 
-def predict_subtask2a(model, df_test, tokenizer, max_len, user_stats_manager, device, calib_params):
+def predict_subtask2a(model, df_test, tokenizer, max_len, user_stats_manager, device, calib_params, forecasting_users=None):
     """
     Generate predictions for Subtask 2A: State Change Forecasting
     
@@ -191,8 +216,11 @@ def predict_subtask2a(model, df_test, tokenizer, max_len, user_stats_manager, de
     # Sort by user and timestamp to get the last text per user
     df_sorted = df_test.sort_values(['user_id', 'timestamp']).reset_index(drop=True)
     
+    # Use provided forecasting users or all users
+    users_to_predict = forecasting_users if forecasting_users else df_sorted['user_id'].unique().tolist()
+    
     with torch.no_grad():
-        for user_id in tqdm(df_sorted['user_id'].unique(), desc="Predicting Subtask 2A"):
+        for user_id in tqdm(users_to_predict, desc="Predicting Subtask 2A"):
             user_texts = df_sorted[df_sorted['user_id'] == user_id]
             
             if len(user_texts) < 2:
@@ -245,15 +273,15 @@ def predict_subtask2a(model, df_test, tokenizer, max_len, user_stats_manager, de
             
             predictions.append({
                 'user_id': user_id,
-                'pred_state_change_valence': v_change,
-                'pred_state_change_arousal': a_change
+                'pred_state_change_valence': float(v_change),
+                'pred_state_change_arousal': float(a_change)
             })
     
     df_pred = pd.DataFrame(predictions)
     return df_pred
 
 
-def predict_subtask2b(model, df_test, tokenizer, max_len, user_stats_manager, device, calib_params):
+def predict_subtask2b(model, df_test, tokenizer, max_len, user_stats_manager, device, calib_params, forecasting_users=None):
     """
     Generate predictions for Subtask 2B: Dispositional Change Forecasting
     
@@ -266,8 +294,11 @@ def predict_subtask2b(model, df_test, tokenizer, max_len, user_stats_manager, de
     
     df_sorted = df_test.sort_values(['user_id', 'timestamp']).reset_index(drop=True)
     
+    # Use provided forecasting users or all users
+    users_to_predict = forecasting_users if forecasting_users else df_sorted['user_id'].unique().tolist()
+    
     with torch.no_grad():
-        for user_id in tqdm(df_sorted['user_id'].unique(), desc="Predicting Subtask 2B"):
+        for user_id in tqdm(users_to_predict, desc="Predicting Subtask 2B"):
             user_texts = df_sorted[df_sorted['user_id'] == user_id]
             
             if len(user_texts) < 2:
@@ -321,8 +352,8 @@ def predict_subtask2b(model, df_test, tokenizer, max_len, user_stats_manager, de
             
             predictions.append({
                 'user_id': user_id,
-                'pred_dispo_change_valence': dispo_change_v,
-                'pred_dispo_change_arousal': dispo_change_a
+                'pred_dispo_change_valence': float(dispo_change_v),
+                'pred_dispo_change_arousal': float(dispo_change_a)
             })
     
     df_pred = pd.DataFrame(predictions)
@@ -347,8 +378,9 @@ def create_submission_zip(output_dir: str = "submission"):
 
 def main():
     # --- Configuration ---
-    DATA_DIR = "data"
-    CHECKPOINT_PATH = "checkpoints/last.ckpt"  # or best-model-*.ckpt
+    DATA_DIR = "data"  # Training data directory
+    TEST_DIR = "Test"  # Test data directory
+    CHECKPOINT_PATH = "checkpoints/best-epoch=14-val_r_composite_avg=0.6990.ckpt"  # Best checkpoint
     OUTPUT_DIR = "submission"
     MAX_LEN = 128
     BATCH_SIZE = 32
@@ -384,7 +416,7 @@ def main():
     logger.info(f"✓ User stats initialized for {user_stats_manager.get_user_count()} users")
     
     # --- Load test data ---
-    df_test_s1, test_users = load_test_data(DATA_DIR)
+    df_test_s1, df_test_s2a, df_test_s2b, test_users, forecasting_users_2a, forecasting_users_2b = load_test_data(TEST_DIR)
     
     # Add test users to stats manager (with defaults)
     for user_id in test_users:
@@ -460,21 +492,30 @@ def main():
         df_pred_s1['pred_arousal'].values, **calib_params['arousal']
     )
     
+    # Add user_id column to subtask1 predictions by merging with test data
+    df_test_s1_subset = df_test_s1[['text_id', 'user_id']].drop_duplicates()
+    df_pred_s1 = df_pred_s1.merge(df_test_s1_subset, on='text_id', how='left')
+    # Reorder columns to match expected format: user_id, text_id, pred_valence, pred_arousal
+    df_pred_s1 = df_pred_s1[['user_id', 'text_id', 'pred_valence', 'pred_arousal']]
+    
     df_pred_s1.to_csv(os.path.join(OUTPUT_DIR, "pred_subtask1.csv"), index=False)
     logger.info(f"✓ Saved pred_subtask1.csv ({len(df_pred_s1)} predictions)")
     
-    # Subtask 2A
+    # Subtask 2A - Use forecasting data if available
     logger.info("\n--- Subtask 2A: State Change Forecasting ---")
+    # Use the subtask2a data for predictions if available, otherwise use subtask1 test data
+    df_for_2a = df_test_s2a if df_test_s2a is not None else df_test_s1
     df_pred_s2a = predict_subtask2a(
-        model, df_test_s1, tokenizer, MAX_LEN, user_stats_manager, device, calib_params
+        model, df_for_2a, tokenizer, MAX_LEN, user_stats_manager, device, calib_params, forecasting_users_2a
     )
     df_pred_s2a.to_csv(os.path.join(OUTPUT_DIR, "pred_subtask2a.csv"), index=False)
     logger.info(f"✓ Saved pred_subtask2a.csv ({len(df_pred_s2a)} predictions)")
     
-    # Subtask 2B
+    # Subtask 2B - Use forecasting data if available
     logger.info("\n--- Subtask 2B: Dispositional Change Forecasting ---")
+    df_for_2b = df_test_s2b if df_test_s2b is not None else df_test_s1
     df_pred_s2b = predict_subtask2b(
-        model, df_test_s1, tokenizer, MAX_LEN, user_stats_manager, device, calib_params
+        model, df_for_2b, tokenizer, MAX_LEN, user_stats_manager, device, calib_params, forecasting_users_2b
     )
     df_pred_s2b.to_csv(os.path.join(OUTPUT_DIR, "pred_subtask2b.csv"), index=False)
     logger.info(f"✓ Saved pred_subtask2b.csv ({len(df_pred_s2b)} predictions)")
