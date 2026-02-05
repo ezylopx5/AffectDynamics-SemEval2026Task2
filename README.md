@@ -393,11 +393,29 @@ y_scaled = α · (y − μ_pred) + μ_gold
 
 This operation **preserves Pearson correlation** (correlation-invariant) and substantially improves leaderboard performance by aligning prediction scale with gold distribution.
 
-### Generate Predictions
+### Generate Predictions (Reproducible)
+
+- Recommended (reproducible submission): run the repository script that downloads the published checkpoint, fits calibration, and writes leaderboard-ready CSVs and `submission.zip`:
 
 ```bash
-python run_inference.py
+python generate_submission.py
 ```
+
+- Notes:
+  - `generate_submission.py` will download the checkpoint from the Hugging Face repo if a local checkpoint is not present in `checkpoints/`.
+  - It fits an affine calibration on the validation split and writes the required files to the `submission/` directory:
+    - `pred_subtask1.csv` (user_id, text_id, pred_valence, pred_arousal)
+    - `pred_subtask2a.csv` (user_id, pred_state_change_valence, pred_state_change_arousal)
+    - `pred_subtask2b.csv` (user_id, pred_dispo_change_valence, pred_dispo_change_arousal)
+  - A format check is run (when the evaluation utilities are available) and a `submission.zip` archive is created.
+
+- Alternative (local inference): if you already have a trained checkpoint locally and prefer a lightweight run, use `predict.py` which performs similar inference flows but is oriented to local checkpoints and custom test splits:
+
+```bash
+python predict.py
+```
+
+Both scripts rely on the model definitions and forward logic in `main.py` / `inference.py` and expect the data layout described in the Data section above.
 
 Outputs:
 1. Loads `models/best_model_semeval2026.ckpt`
