@@ -7,16 +7,16 @@
 
 This project tackles **SemEval-2026 Task 2**, predicting emotional **valence** and **arousal** from ecological essays and feeling words over time. Our solution uses a hierarchical temporal model combining **RoBERTa-Large**, a **unidirectional GRU**, and **correlation-optimized regression** with a phased multi-task training curriculum to model longitudinal affect without future leakage.
 
-## 🎯 Task Overview
+## Task Overview
 
 **Three interconnected subtasks:**
 - **Subtask 1**: Longitudinal Affect Assessment - Predict valence/arousal for each text in a user's timeline
 - **Subtask 2A**: State Change Detection - Predict short-term emotional shifts between consecutive texts  
 - **Subtask 2B**: Dispositional Change - Predict long-term changes in baseline emotional state
 
-## ✨ Key Features
+## Key Features
 
-### 🧠 Model Architecture
+### Model Architecture
 
 - **Shared Text Encoder**: RoBERTa-Large (355M params)
   - Essays: pooler output
@@ -54,7 +54,7 @@ This project tackles **SemEval-2026 Task 2**, predicting emotional **valence** a
   - Simple regression head
   - Mean-squared error loss
 
-### 🚀 Training Pipeline
+### Training Pipeline
 - **Correlation-First Phased Training (15 epochs)** - Metric-aligned optimization
 - **PyTorch Lightning** - Automatic mixed precision, distributed training, checkpointing
 - **Gradual Encoder Unfreezing** - Balances adaptation with stability
@@ -62,7 +62,7 @@ This project tackles **SemEval-2026 Task 2**, predicting emotional **valence** a
 
 ---
 
-## 📋 Table of Contents
+##  Table of Contents
 
 - [Setup](#setup)
 - [Data](#data)
@@ -74,7 +74,7 @@ This project tackles **SemEval-2026 Task 2**, predicting emotional **valence** a
 
 ---
 
-## 🔧 Setup
+## Setup
 
 ### Prerequisites
 - Python 3.10+
@@ -188,7 +188,7 @@ python -c "import lightning; print(f'Lightning: {lightning.__version__}')"
 
 ---
 
-## 🎯 Data Characteristics & Modeling Implications
+##  Data Characteristics & Modeling Implications
 
 Understanding these patterns is critical for architecture design and loss function selection.
 
@@ -242,7 +242,7 @@ Understanding these patterns is critical for architecture design and loss functi
 
 ---
 
-## 🏋️ Training
+##  Training
 
 ### Correlation-First Phased Training (15 Epochs)
 
@@ -379,7 +379,7 @@ Best model saved!
 
 ---
 
-## 🔮 Inference
+##  Inference
 
 ### Inference-Time Calibration
 
@@ -485,7 +485,7 @@ print("Generated:", file_paths)
 
 ---
 
-## 🧩 Model Architecture
+##  Model Architecture
 
 ### Overview
 
@@ -753,7 +753,7 @@ is_valid = validate_submission_format(
 
 ---
 
-## 📁 File Structure
+## File Structure
 
 ```
 AffectDynamics-SemEval2026Task2/
@@ -784,7 +784,7 @@ AffectDynamics-SemEval2026Task2/
 
 ---
 
-## 📚 Resources
+## Resources
 
 - **Competition**: [SemEval-2026 Task 2](https://semeval.github.io/SemEval2026/)
 - **Leaderboard**: [CodaBench](https://www.codabench.org/)
@@ -792,7 +792,7 @@ AffectDynamics-SemEval2026Task2/
 
 ---
 
-## ✅ Pre-Submission Checklist
+## Pre-Submission Checklist
 
 - [ ] Model trained for 15 epochs (correlation-optimized phased training)
 - [ ] Within-user r > 0.60 on validation
@@ -807,14 +807,21 @@ AffectDynamics-SemEval2026Task2/
 
 ---
 
-## 🏆 Citation
+```
+## Citation
 
 ```bibtex
-@inproceedings{semeval2026-task2,
-  title={SemEval-2026 Task 2: Predicting Variation in Emotional Valence and Arousal},
-  author={Soni, Nikita and Schwartz, H. Andrew and others},
-  booktitle={Proceedings of SemEval-2026},
-  year={2026}
+@inproceedings{rathva-2026-agi,
+  author = {Harsh Rathva},
+  title = {{AGI} Team at {S}em{E}val-2026 Task 2: Predicting Variation in Emotional Valence and Arousal over Time from Ecological Essays},
+  booktitle = {Proceedings of the 20th International Workshop on Semantic Evaluation (SemEval-2026)},
+  publisher = {Association for Computational Linguistics},
+  address = {San Diego, California, USA},
+  year = {2026},
+  month = jul,
+  pages = {140--145},
+  doi = {10.18653/v1/2026.semeval-1.21},
+  url = {https://aclanthology.org/2026.semeval-1.21/}
 }
 ```
 
